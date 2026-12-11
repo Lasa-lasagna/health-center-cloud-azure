@@ -92,6 +92,16 @@ app.post('/api/pacientes', (req, res, next) => {
   res.status(201).json(paciente);
 });
 
+app.delete('/api/pacientes/:id', (req, res, next) => {
+  const id = parseInt(req.params.id, 10);
+  const index = pacientes.findIndex(p => p.id === id);
+  if (index === -1) {
+    return res.status(404).json({ error: 'Paciente no encontrado' });
+  }
+  pacientes.splice(index, 1);
+  res.status(204).send();
+});
+
 // --- Rutas: Citas ---
 
 app.get('/api/citas', (_req, res) => {
@@ -125,6 +135,16 @@ app.post('/api/citas', (req, res, next) => {
   };
   citas.push(cita);
   res.status(201).json(cita);
+});
+
+app.delete('/api/citas/:id', (req, res, next) => {
+  const id = parseInt(req.params.id, 10);
+  const index = citas.findIndex(c => c.id === id);
+  if (index === -1) {
+    return res.status(404).json({ error: 'Cita no encontrada' });
+  }
+  citas.splice(index, 1);
+  res.status(204).send();
 });
 
 // --- Rutas: Atenciones ---

@@ -4,198 +4,180 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f6f9b" />
-  <title>Centro de Salud San Gabriel — Gestión de Pacientes, Citas y Atenciones</title>
+  <title>Centro de Salud San Gabriel — Gestión Clínica</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <a href="#main" class="skip-link">Saltar al contenido principal</a>
+  <a href="#panel-acciones" class="skip-link">Saltar al panel de acciones</a>
+
   <header class="header">
     <div class="container header-inner">
       <div class="logo">
         <span class="logo-icon" aria-hidden="true">🏥</span>
         <span class="logo-text">Centro de Salud <strong>San Gabriel</strong></span>
       </div>
-      <nav class="nav">
-        <a href="#pacientes" class="nav-link active" data-section="pacientes">Pacientes</a>
-        <a href="#citas" class="nav-link" data-section="citas">Citas</a>
-        <a href="#atenciones" class="nav-link" data-section="atenciones">Atenciones</a>
-      </nav>
       <div class="status-indicator" id="api-status" aria-live="polite">
-        <span class="status-dot"></span>
+        <span class="status-dot" aria-hidden="true"></span>
         <span class="status-text">Conectando…</span>
       </div>
     </div>
   </header>
 
-  <main id="main" class="container">
-    <h1 class="sr-only">Centro de Salud San Gabriel — Gestión de Pacientes, Citas y Atenciones</h1>
-    <section id="pacientes" class="section active">
-      <div class="section-header">
-        <h2>Registro de Pacientes</h2>
-        <button class="btn btn-primary" onclick="abrirModal('paciente')">+ Nuevo Paciente</button>
+  <div class="workview" id="panel-acciones">
+    <!-- Barra de acciones principales -->
+    <div class="toolbar">
+      <h1 class="toolbar-title">Gestión de Pacientes, Citas y Atenciones</h1>
+      <div class="toolbar-actions">
+        <button class="btn btn-primary btn-new-patient" aria-label="Registrar nuevo paciente">
+          <span class="btn-icon" aria-hidden="true">+</span> Nuevo Paciente
+        </button>
+        <button class="btn btn-primary btn-new-cita" aria-label="Agendar nueva cita">
+          <span class="btn-icon" aria-hidden="true">📅</span> Agendar Cita
+        </button>
+        <button class="btn btn-secondary btn-new-atencion" aria-label="Registrar nueva atención">
+          <span class="btn-icon" aria-hidden="true">🩺</span> Nueva Atención
+        </button>
       </div>
-      <div class="table-wrap">
+    </div>
+
+    <!-- Vista principal: lista de pacientes -->
+    <section class="pacientes-view" aria-label="Listado de pacientes">
+      <div class="section-header">
+        <h2>Pacientes</h2>
+        <div class="search-wrap">
+          <label for="buscar-paciente" class="sr-only">Buscar pacientes</label>
+          <input type="search" id="buscar-paciente" placeholder="Buscar por nombre o DNI…" aria-label="Buscar pacientes" />
+        </div>
+      </div>
+      <div class="table-wrap" aria-live="polite">
         <table id="tabla-pacientes">
           <thead>
             <tr>
-              <th>ID</th>
-              <th>Nombre</th>
-              <th>DNI</th>
-              <th>Fecha Nacimiento</th>
-              <th>Teléfono</th>
-              <th>Email</th>
-              <th>Creado</th>
-              <th>Acciones</th>
+              <th scope="col">Nombre</th>
+              <th scope="col">DNI</th>
+              <th scope="col">Fecha Nacimiento</th>
+              <th scope="col">Teléfono</th>
+              <th scope="col" class="text-center">Acciones</th>
             </tr>
           </thead>
           <tbody></tbody>
         </table>
+        <div id="estado-pacientes" class="empty-state" role="status" aria-live="polite">Cargando pacientes…</div>
       </div>
     </section>
+  </div>
 
-    <section id="citas" class="section">
-      <div class="section-header">
-        <h2>Gestión de Citas</h2>
-        <button class="btn btn-primary" onclick="abrirModal('cita')">+ Agendar Cita</button>
-      </div>
-      <div class="table-wrap">
-        <table id="tabla-citas">
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Paciente</th>
-              <th>Fecha y Hora</th>
-              <th>Motivo</th>
-              <th>Médico</th>
-              <th>Estado</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-          <tbody></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section id="atenciones" class="section">
-      <div class="section-header">
-        <h2>Atenciones Médicas</h2>
-        <button class="btn btn-primary" onclick="abrirModal('atencion')">+ Nueva Atención</button>
-      </div>
-      <div class="table-wrap">
-        <table id="tabla-atenciones">
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Cita</th>
-              <th>Diagnóstico</th>
-              <th>Tratamiento</th>
-              <th>Fecha Atención</th>
-              <th>Observaciones</th>
-            </tr>
-          </thead>
-          <tbody></tbody>
-        </table>
-      </div>
-    </section>
-  </main>
-
-  <!-- Modal Paciente -->
-  <div class="modal" id="modal-paciente">
-    <div class="modal-overlay" onclick="cerrarModal('paciente')"></div>
-    <div class="modal-content">
-      <div class="modal-header">
-        <h3>Registrar Paciente</h3>
-        <button class="btn-close" onclick="cerrarModal('paciente')" aria-label="Cerrar modal"><span aria-hidden="true">✕</span></button>
+  <!-- Drawer: Registrar Paciente -->
+  <div class="drawer" id="drawer-paciente" aria-hidden="true" aria-modal="true" role="dialog" aria-labelledby="titulo-drawer-paciente">
+    <div class="drawer-backdrop" onclick="cerrarDrawer('paciente')"></div>
+    <div class="drawer-content">
+      <div class="drawer-header">
+        <h3 id="titulo-drawer-paciente">Registrar Paciente</h3>
+        <button class="btn-close" onclick="cerrarDrawer('paciente')" aria-label="Cerrar"><span aria-hidden="true">✕</span></button>
       </div>
       <form id="form-paciente">
-        <div class="form-group">
-          <label>Nombre completo <span class="req">*</span></label>
-          <input type="text" name="nombre" required placeholder="Juan Pérez" />
+        <div class="form-body">
+          <div class="form-group">
+            <label for="paciente-nombre">Nombre completo <span class="req" aria-hidden="true">*</span></label>
+            <input type="text" id="paciente-nombre" name="nombre" required placeholder="Juan Pérez" autocomplete="name" />
+          </div>
+          <div class="form-group">
+            <label for="paciente-dni">DNI <span class="req" aria-hidden="true">*</span></label>
+            <input type="text" id="paciente-dni" name="dni" required placeholder="12345678-9" maxlength="10" autocomplete="off" />
+          </div>
+          <div class="form-group">
+            <label for="paciente-fecha">Fecha de nacimiento <span class="req" aria-hidden="true">*</span></label>
+            <input type="date" id="paciente-fecha" name="fechaNacimiento" required />
+          </div>
+          <div class="form-group">
+            <label for="paciente-telefono">Teléfono</label>
+            <input type="tel" id="paciente-telefono" name="telefono" placeholder="+56 9 1234 5678" autocomplete="tel" />
+          </div>
+          <div class="form-group">
+            <label for="paciente-email">Email</label>
+            <input type="email" id="paciente-email" name="email" placeholder="juan@email.com" autocomplete="email" />
+          </div>
         </div>
-        <div class="form-group">
-          <label>DNI <span class="req">*</span></label>
-          <input type="text" name="dni" required placeholder="12345678-9" maxlength="10" />
-        </div>
-        <div class="form-group">
-          <label>Fecha de nacimiento <span class="req">*</span></label>
-          <input type="date" name="fechaNacimiento" required />
-        </div>
-        <div class="form-group">
-          <label>Teléfono</label>
-          <input type="tel" name="telefono" placeholder="+56 9 1234 5678" />
-        </div>
-        <div class="form-group">
-          <label>Email</label>
-          <input type="email" name="email" placeholder="juan@email.com" />
-        </div>
-        <div class="form-actions">
-          <button type="button" class="btn btn-secondary" onclick="cerrarModal('paciente')">Cancelar</button>
+        <div class="form-footer">
+          <button type="button" class="btn btn-secondary" onclick="cerrarDrawer('paciente')">Cancelar</button>
           <button type="submit" class="btn btn-primary">Guardar Paciente</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- Modal Cita -->
-  <div class="modal" id="modal-cita">
-    <div class="modal-overlay" onclick="cerrarModal('cita')"></div>
-    <div class="modal-content">
-      <div class="modal-header">
-        <h3>Agendar Cita</h3>
-        <button class="btn-close" aria-label="Cerrar modal"><span aria-hidden="true">✕</span></button>
+  <!-- Drawer: Agendar Cita -->
+  <div class="drawer" id="drawer-cita" aria-hidden="true" aria-modal="true" role="dialog" aria-labelledby="titulo-drawer-cita">
+    <div class="drawer-backdrop" onclick="cerrarDrawer('cita')"></div>
+    <div class="drawer-content">
+      <div class="drawer-header">
+        <h3 id="titulo-drawer-cita">Agendar Cita</h3>
+        <button class="btn-close" onclick="cerrarDrawer('cita')" aria-label="Cerrar"><span aria-hidden="true">✕</span></button>
       </div>
       <form id="form-cita">
-        <div class="form-group">
-          <label>ID del Paciente <span class="req">*</span></label>
-          <input type="number" name="pacienteId" required placeholder="1" min="1" />
+        <div class="form-body">
+          <div class="form-group">
+            <label for="cita-paciente">Paciente <span class="req" aria-hidden="true">*</span></label>
+            <select id="cita-paciente" name="pacienteId" required aria-label="Seleccionar paciente">
+              <option value="">Seleccionar paciente…</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="cita-fecha">Fecha y hora <span class="req" aria-hidden="true">*</span></label>
+            <input type="datetime-local" id="cita-fecha" name="fechaCita" required />
+          </div>
+          <div class="form-group">
+            <label for="cita-motivo">Motivo <span class="req" aria-hidden="true">*</span></label>
+            <select id="cita-motivo" name="motivo" required aria-label="Seleccionar motivo">
+              <option value="">Seleccionar motivo…</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="cita-medico">Médico <span class="req" aria-hidden="true">*</span></label>
+            <select id="cita-medico" name="medico" required aria-label="Seleccionar médico">
+              <option value="">Seleccionar médico…</option>
+            </select>
+          </div>
         </div>
-        <div class="form-group">
-          <label>Fecha y hora de la cita <span class="req">*</span></label>
-          <input type="datetime-local" name="fechaCita" required />
-        </div>
-        <div class="form-group">
-          <label>Motivo <span class="req">*</span></label>
-          <input type="text" name="motivo" required placeholder="Consulta general, control, etc." />
-        </div>
-        <div class="form-group">
-          <label>Médico</label>
-          <input type="text" name="medico" placeholder="Dr. García" />
-        </div>
-        <div class="form-actions">
-          <button type="button" class="btn btn-secondary" onclick="cerrarModal('cita')">Cancelar</button>
+        <div class="form-footer">
+          <button type="button" class="btn btn-secondary" onclick="cerrarDrawer('cita')">Cancelar</button>
           <button type="submit" class="btn btn-primary">Agendar Cita</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- Modal Atención -->
-  <div class="modal" id="modal-atencion">
-    <div class="modal-overlay" onclick="cerrarModal('atencion')"></div>
-    <div class="modal-content">
-      <div class="modal-header">
-        <h3>Registrar Atención</h3>
-        <button class="btn-close" aria-label="Cerrar modal"><span aria-hidden="true">✕</span></button>
+  <!-- Drawer: Nueva Atención -->
+  <div class="drawer" id="drawer-atencion" aria-hidden="true" aria-modal="true" role="dialog" aria-labelledby="titulo-drawer-atencion">
+    <div class="drawer-backdrop" onclick="cerrarDrawer('atencion')"></div>
+    <div class="drawer-content">
+      <div class="drawer-header">
+        <h3 id="titulo-drawer-atencion">Registrar Atención</h3>
+        <button class="btn-close" onclick="cerrarDrawer('atencion')" aria-label="Cerrar"><span aria-hidden="true">✕</span></button>
       </div>
       <form id="form-atencion">
-        <div class="form-group">
-          <label>ID de la Cita <span class="req">*</span></label>
-          <input type="number" name="citaId" required placeholder="1" min="1" />
+        <div class="form-body">
+          <div class="form-group">
+            <label for="atencion-cita">Cita <span class="req" aria-hidden="true">*</span></label>
+            <select id="atencion-cita" name="citaId" required aria-label="Seleccionar cita">
+              <option value="">Seleccionar cita…</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="atencion-diagnostico">Diagnóstico <span class="req" aria-hidden="true">*</span></label>
+            <input type="text" id="atencion-diagnostico" name="diagnostico" required placeholder="Hipertensión arterial" />
+          </div>
+          <div class="form-group">
+            <label for="atencion-tratamiento">Tratamiento</label>
+            <input type="text" id="atencion-tratamiento" name="tratamiento" placeholder="Losartan 50 mg 1 c/24h" />
+          </div>
+          <div class="form-group">
+            <label for="atencion-observaciones">Observaciones</label>
+            <textarea id="atencion-observaciones" name="observaciones" rows="3" placeholder="Notas adicionales…"></textarea>
+          </div>
         </div>
-        <div class="form-group">
-          <label>Diagnóstico <span class="req">*</span></label>
-          <input type="text" name="diagnostico" required placeholder="Hipertensión arterial" />
-        </div>
-        <div class="form-group">
-          <label>Tratamiento</label>
-          <input type="text" name="tratamiento" placeholder="Losartan 50 mg 1 c/24h" />
-        </div>
-        <div class="form-group">
-          <label>Observaciones</label>
-          <textarea name="observaciones" rows="3" placeholder="Notas adicionales..."></textarea>
-        </div>
-        <div class="form-actions">
-          <button type="button" class="btn btn-secondary" onclick="cerrarModal('atencion')">Cancelar</button>
+        <div class="form-footer">
+          <button type="button" class="btn btn-secondary" onclick="cerrarDrawer('atencion')">Cancelar</button>
           <button type="submit" class="btn btn-primary">Registrar Atención</button>
         </div>
       </form>
@@ -204,7 +186,7 @@
 
   <footer class="footer">
     <div class="container">
-      <p>Centro de Salud San Gabriel — Sistema de Gestión de Pacientes, Citas y Atenciones</p>
+      <p>Centro de Salud San Gabriel — Sistema de Gestión Clínica</p>
       <p class="footer-small">Desplegado en Azure App Service (contenedor Linux)</p>
     </div>
   </footer>

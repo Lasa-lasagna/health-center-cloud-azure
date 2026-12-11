@@ -1,14 +1,28 @@
 /* ========================================
    Centro de Salud San Gabriel — Frontend JS
-   Conexión con API REST en Azure App Service
+   Vista de trabajo unificada con drawers
    ======================================== */
 
-// Configuración de la API (se puede sobrescribir con variable de entorno)
-// Como frontend y backend comparten el mismo dominio, usamos ruta relativa
-const API_BASE = (window.API_BASE && window.API_BASE.trim() !== ''
-  ? window.API_BASE
-  : ''
-).replace(/\/+$/, '');
+// Configuración de la API (misma que el backend, ruta relativa)
+const API_BASE = '';
+
+// Datos de referencia (catálogos)
+const MEDICOS = [
+  'Dra. Ana López',
+  'Dr. Carlos Méndez',
+  'Dra. Elena Rojas',
+  'Dr. Martín Silva',
+  'Dra. Sofía Vargas',
+];
+
+const MOTIVOS = [
+  'Consulta general',
+  'Control de rutina',
+  'Urgencia',
+  'Control postoperatorio',
+  'Vacunación',
+  'Examen médico general',
+];
 
 // Estado de la aplicación
 const state = {
@@ -19,17 +33,24 @@ const state = {
 
 // Elementos del DOM
 const els = {
-  apiStatusDot: document.getElementById('api-status-dot') || document.querySelector('.status-dot'),
-  apiStatusText: document.getElementById('api-status-text') || document.querySelector('.status-text'),
-  tablas: {
-    pacientes: document.querySelector('#tabla-pacientes tbody'),
-    citas: document.querySelector('#tabla-citas tbody'),
-    atenciones: document.querySelector('#tabla-atenciones tbody'),
-  },
+  apiStatusDot: document.querySelector('.status-dot'),
+  apiStatusText: document.querySelector('.status-text'),
+  tablaPacientes: document.querySelector('#tabla-pacientes tbody'),
+  estadoPacientes: document.getElementById('estado-pacientes'),
+  buscarPaciente: document.getElementById('buscar-paciente'),
+  selectPacienteCita: document.getElementById('cita-paciente'),
+  selectMotivo: document.getElementById('cita-motivo'),
+  selectMedico: document.getElementById('cita-medico'),
+  selectCitaAtencion: document.getElementById('atencion-cita'),
   forms: {
     paciente: document.getElementById('form-paciente'),
     cita: document.getElementById('form-cita'),
     atencion: document.getElementById('form-atencion'),
+  },
+  drawers: {
+    paciente: document.getElementById('drawer-paciente'),
+    cita: document.getElementById('drawer-cita'),
+    atencion: document.getElementById('drawer-atencion'),
   },
 };
 
@@ -41,20 +62,18 @@ function setApiStatus(online, mensaje = '') {
   if (!dot || !text) return;
   if (online) {
     dot.classList.add('online');
-    dot.classList.remove('bg-danger');
     text.textContent = mensaje || 'Conectado a la API';
     text.style.color = 'var(--color-success)';
   } else {
     dot.classList.remove('online');
     text.textContent = mensaje || 'Sin conexión a la API';
-    text.style.color = 'var(--color-accent)';
+    text.style.color = 'var(--color-danger)';
   }
 }
 
 function mostrarAlerta(mensaje, tipo = 'error') {
-  // Alerta simple usando el propio DOM
   const existente = document.querySelector('.alerta-flash');
-  if ( existente ) existente.remove();
+  if (existente) existente.remove();
 
   const el = document.createElement('div');
   el.className = `alerta-flash alerta-${tipo}`;
@@ -62,32 +81,48 @@ function mostrarAlerta(mensaje, tipo = 'error') {
   el.textContent = mensaje;
   el.style.cssText = `
     position: fixed;
-    top: 90px;
+    top: var(--space-6);
     left: 50%;
     transform: translateX(-50%);
-    padding: 0.85rem 1.5rem;
-    border-radius: var(--radius);
+    padding: var(--space-3) var(--space-5);
+    border-radius: var(--radius-md);
     color: #fff;
-    font-weight: 600;
-    font-size: 0.95rem;
-    z-index: 2000;
-    box-shadow: var(--shadow-hover);
+    font-weight: var(--font-weight-semibold);
+    font-size: var(--font-size-sm);
+    z-index: 3000;
+    box-shadow: var(--shadow-lg);
     animation: slideIn 0.3s ease;
   `;
-  el.style.background = tipo === 'error' ? 'var(--color-accent)' : 'var(--color-success)';
+  el.style.background = tipo === 'error' ? 'var(--color-danger)' : 'var(--color-success)';
 
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 4000);
 }
 
-function renderEmpty(tablaId, mensaje = 'No hay registros.') {
-  const tbody = document.querySelector(`#${tablaId} tbody`);
-  if (!tbody) return;
-  tbody.innerHTML = `
-    <tr>
-      <td colspan="100" class="empty-state">${mensaje}</td>
-    </tr>
-  `;
+function escapeHtml(texto) {
+  if (texto == null) return '';
+  const div = document.createElement('div');
+  div.textContent = String(texto);
+  return div.innerHTML;
+}
+
+function formatoFecha(iso) {
+  if (!iso) return '-';
+  try {
+    return new Date(iso).toLocaleDateString('es-CL', {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+    });
+  } catch { return iso; }
+}
+
+function formatoFechaHora(iso) {
+  if (!iso) return '-';
+  try {
+    return new Date(iso).toLocaleString('es-CL', {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit',
+    });
+  } catch { return iso; }
 }
 
 // ==================== API ====================
@@ -116,34 +151,78 @@ async function cargarPacientes() {
   try {
     state.pacientes = await api('/api/pacientes');
     renderPacientes();
+    actualizarSelectPacientes();
     setApiStatus(true);
   } catch (err) {
     console.error('Error cargando pacientes:', err);
     setApiStatus(false, 'No se pudo conectar con la API');
-    renderEmpty('tabla-pacientes', 'Error cargando pacientes. Verifique la conexión.');
+    if (els.estadoPacientes) {
+      els.estadoPacientes.textContent = 'Error cargando pacientes. Verifique la conexión.';
+    }
   }
 }
 
 function renderPacientes() {
-  const tbody = els.tablas.pacientes;
-  if (!state.pacientes || state.pacientes.length === 0) {
-    renderEmpty('tabla-pacientes', 'No hay pacientes registrados.');
+  const tbody = els.tablaPacientes;
+  const estado = els.estadoPacientes;
+  const filtro = els.buscarPaciente ? els.buscarPaciente.value.toLowerCase() : '';
+
+  const filtrados = state.pacientes.filter(p =>
+    p.nombre.toLowerCase().includes(filtro) ||
+    p.dni.toLowerCase().includes(filtro)
+  );
+
+  if (!tbody) return;
+
+  if (filtrados.length === 0) {
+    tbody.innerHTML = '';
+    if (estado) {
+      estado.textContent = state.pacientes.length === 0
+        ? 'No hay pacientes registrados. Use "Nuevo Paciente" para agregar uno.'
+        : 'No se encontraron pacientes con ese criterio.';
+    }
     return;
   }
-  tbody.innerHTML = state.pacientes.map(p => `
+
+  if (estado) estado.textContent = '';
+
+  tbody.innerHTML = filtrados.map(p => `
     <tr>
-      <td>${p.id}</td>
       <td><strong>${escapeHtml(p.nombre)}</strong></td>
       <td>${escapeHtml(p.dni)}</td>
       <td>${formatoFecha(p.fechaNacimiento)}</td>
       <td>${escapeHtml(p.telefono || '-')}</td>
-      <td>${escapeHtml(p.email || '-')}</td>
-      <td>${formatoFecha(p.creadoEn)}</td>
-      <td>
-        <button class="btn-accion" onclick="eliminarPaciente(${p.id})" aria-label="Eliminar paciente ${p.id}"><span aria-hidden="true">🗑️</span></button>
+      <td class="text-center">
+        <button class="btn btn-secondary btn-eliminar-paciente"
+                data-id="${p.id}"
+                aria-label="Eliminar paciente ${escapeHtml(p.nombre)}">
+          <span aria-hidden="true">🗑️</span>
+        </button>
       </td>
     </tr>
   `).join('');
+
+  // Vincular eventos de eliminar
+  tbody.querySelectorAll('.btn-eliminar-paciente').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = parseInt(btn.dataset.id, 10);
+      eliminarPaciente(id);
+    });
+  });
+}
+
+async function eliminarPaciente(id) {
+  const paciente = state.pacientes.find(p => p.id === id);
+  if (!paciente) return;
+  if (!confirm(`¿Eliminar al paciente "${paciente.nombre}"?`)) return;
+
+  try {
+    await api(`/api/pacientes/${id}`, { method: 'DELETE' });
+    await cargarPacientes();
+    mostrarAlerta('Paciente eliminado correctamente', 'success');
+  } catch (err) {
+    mostrarAlerta(err.message || 'Error al eliminar paciente');
+  }
 }
 
 async function registrarPaciente(e) {
@@ -158,9 +237,15 @@ async function registrarPaciente(e) {
     email: fd.get('email') || '',
   };
 
+  // Validación simple de DNI
+  if (!/^\d{7,8}[0-9kK]$/.test(datos.dni.replace(/[^0-9kK]/g, ''))) {
+    mostrarAlerta('DNI inválido (formato: 12345678-9)');
+    return;
+  }
+
   try {
     await api('/api/pacientes', { method: 'POST', body: datos });
-    cerrarModal('paciente');
+    cerrarDrawer('paciente');
     form.reset();
     await cargarPacientes();
     mostrarAlerta('Paciente registrado correctamente', 'success');
@@ -169,15 +254,18 @@ async function registrarPaciente(e) {
   }
 }
 
-async function eliminarPaciente(id) {
-  if (!confirm('¿Eliminar este paciente?')) return;
-  try {
-    await api(`/api/pacientes/${id}`, { method: 'DELETE' });
-    await cargarPacientes();
-    mostrarAlerta('Paciente eliminado', 'success');
-  } catch (err) {
-    mostrarAlerta(err.message || 'Error al eliminar paciente');
-  }
+function actualizarSelectPacientes() {
+  const select = els.selectPacienteCita;
+  if (!select) return;
+  const valorActual = select.value;
+  select.innerHTML = '<option value="">Seleccionar paciente…</option>';
+  state.pacientes.forEach(p => {
+    const opt = document.createElement('option');
+    opt.value = p.id;
+    opt.textContent = `${p.nombre} (${p.dni})`;
+    select.appendChild(opt);
+  });
+  select.value = valorActual;
 }
 
 // ==================== Citas ====================
@@ -185,32 +273,48 @@ async function eliminarPaciente(id) {
 async function cargarCitas() {
   try {
     state.citas = await api('/api/citas');
-    renderCitas();
+    actualizarSelectCitas();
   } catch (err) {
     console.error('Error cargando citas:', err);
-    renderEmpty('tabla-citas', 'Error cargando citas.');
   }
 }
 
-function renderCitas() {
-  const tbody = els.tablas.citas;
-  if (!state.citas || state.citas.length === 0) {
-    renderEmpty('tabla-citas', 'No hay citas agendadas.');
-    return;
+function actualizarSelectCitas() {
+  const select = els.selectCitaAtencion;
+  if (!select) return;
+  select.innerHTML = '<option value="">Seleccionar cita…</option>';
+  state.citas.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c.id;
+    opt.textContent = `Cita #${c.id} — ${formatoFechaHora(c.fechaCita)}`;
+    select.appendChild(opt);
+  });
+}
+
+function inicializarCatalogos() {
+  // Motivos
+  const selectMotivo = els.selectMotivo;
+  if (selectMotivo) {
+    selectMotivo.innerHTML = '<option value="">Seleccionar motivo…</option>';
+    MOTIVOS.forEach(m => {
+      const opt = document.createElement('option');
+      opt.value = m;
+      opt.textContent = m;
+      selectMotivo.appendChild(opt);
+    });
   }
-  tbody.innerHTML = state.citas.map(c => `
-    <tr>
-      <td>${c.id}</td>
-      <td>Paciente #${c.pacienteId}</td>
-      <td>${formatoFechaHora(c.fechaCita)}</td>
-      <td>${escapeHtml(c.motivo)}</td>
-      <td>${escapeHtml(c.medico || '-')}</td>
-      <td><span class="status-badge status-${c.estado || 'programada'}">${c.estado || 'programada'}</span></td>
-      <td>
-        <button class="btn-accion" onclick="eliminarCita(${c.id})" aria-label="Eliminar cita ${c.id}"><span aria-hidden="true">🗑️</span></button>
-      </td>
-    </tr>
-  `).join('');
+
+  // Médicos
+  const selectMedico = els.selectMedico;
+  if (selectMedico) {
+    selectMedico.innerHTML = '<option value="">Seleccionar médico…</option>';
+    MEDICOS.forEach(m => {
+      const opt = document.createElement('option');
+      opt.value = m;
+      opt.textContent = m;
+      selectMedico.appendChild(opt);
+    });
+  }
 }
 
 async function registrarCita(e) {
@@ -224,9 +328,26 @@ async function registrarCita(e) {
     medico: fd.get('medico') || '',
   };
 
+  if (!datos.pacienteId) {
+    mostrarAlerta('Seleccione un paciente');
+    return;
+  }
+  if (!datos.fechaCita) {
+    mostrarAlerta('Seleccione una fecha y hora');
+    return;
+  }
+  if (!datos.motivo) {
+    mostrarAlerta('Seleccione un motivo');
+    return;
+  }
+  if (!datos.medico) {
+    mostrarAlerta('Seleccione un médico');
+    return;
+  }
+
   try {
     await api('/api/citas', { method: 'POST', body: datos });
-    cerrarModal('cita');
+    cerrarDrawer('cita');
     form.reset();
     await cargarCitas();
     mostrarAlerta('Cita agendada correctamente', 'success');
@@ -251,29 +372,9 @@ async function eliminarCita(id) {
 async function cargarAtenciones() {
   try {
     state.atenciones = await api('/api/atenciones');
-    renderAtenciones();
   } catch (err) {
     console.error('Error cargando atenciones:', err);
-    renderEmpty('tabla-atenciones', 'Error cargando atenciones.');
   }
-}
-
-function renderAtenciones() {
-  const tbody = els.tablas.atenciones;
-  if (!state.atenciones || state.atenciones.length === 0) {
-    renderEmpty('tabla-atenciones', 'No hay atenciones registradas.');
-    return;
-  }
-  tbody.innerHTML = state.atenciones.map(a => `
-    <tr>
-      <td>${a.id}</td>
-      <td>Cita #${a.citaId}</td>
-      <td>${escapeHtml(a.diagnostico)}</td>
-      <td>${escapeHtml(a.tratamiento || '-')}</td>
-      <td>${formatoFecha(a.fechaAtencion)}</td>
-      <td>${escapeHtml(a.observaciones || '-')}</td>
-    </tr>
-  `).join('');
 }
 
 async function registrarAtencion(e) {
@@ -287,9 +388,18 @@ async function registrarAtencion(e) {
     observaciones: fd.get('observaciones') || '',
   };
 
+  if (!datos.citaId) {
+    mostrarAlerta('Seleccione una cita');
+    return;
+  }
+  if (!datos.diagnostico) {
+    mostrarAlerta('Ingrese un diagnóstico');
+    return;
+  }
+
   try {
     await api('/api/atenciones', { method: 'POST', body: datos });
-    cerrarModal('atencion');
+    cerrarDrawer('atencion');
     form.reset();
     await cargarAtenciones();
     mostrarAlerta('Atención registrada correctamente', 'success');
@@ -298,43 +408,44 @@ async function registrarAtencion(e) {
   }
 }
 
-// ==================== Modals ====================
+// ==================== Drawers ====================
 
-function abrirModal(tipo) {
-  const modal = document.getElementById(`modal-${tipo}`);
-  if (modal) modal.style.display = 'flex';
+function abrirDrawer(tipo) {
+  const drawer = els.drawers[tipo];
+  if (drawer) {
+    drawer.setAttribute('aria-hidden', 'false');
+    drawer.style.display = 'flex';
+    // Enfocar primer input
+    const primerInput = drawer.querySelector('input, select, textarea');
+    if (primerInput) primerInput.focus();
+  }
 }
 
-function cerrarModal(tipo) {
-  const modal = document.getElementById(`modal-${tipo}`);
-  if (modal) modal.style.display = 'none';
+function cerrarDrawer(tipo) {
+  const drawer = els.drawers[tipo];
+  if (drawer) {
+    drawer.setAttribute('aria-hidden', 'true');
+    drawer.style.display = 'none';
+  }
 }
 
-// Cerrar modal al hacer clic fuera del contenido
-document.querySelectorAll('.modal-overlay').forEach(overlay => {
-  overlay.addEventListener('click', () => {
-    const modal = overlay.parentElement;
-    if (modal) modal.style.display = 'none';
+// Cerrar drawer al hacer clic en backdrop (ya está en HTML onclick)
+// Cerrar con tecla ESC
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    ['paciente', 'cita', 'atencion'].forEach(tipo => {
+      const drawer = els.drawers[tipo];
+      if (drawer && drawer.getAttribute('aria-hidden') === 'false') {
+        cerrarDrawer(tipo);
+      }
+    });
   });
 });
 
-// ==================== Navegación ====================
+// ==================== Navegación (unificada, sin pestañas fragmentadas) ====================
 
-document.querySelectorAll('.nav-link').forEach(link => {
-  link.addEventListener('click', (e) => {
-    e.preventDefault();
-    const seccion = link.dataset.section;
-    document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
-    link.classList.add('active');
-    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
-    document.getElementById(seccion).classList.add('active');
-
-    // Cargar datos de la sección activa
-    if (seccion === 'pacientes') cargarPacientes();
-    if (seccion === 'citas') cargarCitas();
-    if (seccion === 'atenciones') cargarAtenciones();
-  });
-});
+// No hay navegación fragmentada; todo está en la vista principal.
+// Los botones de la toolbar abren los drawers correspondientes.
 
 // ==================== Inicialización ====================
 
@@ -344,43 +455,25 @@ document.addEventListener('DOMContentLoaded', () => {
   if (els.forms.cita) els.forms.cita.addEventListener('submit', registrarCita);
   if (els.forms.atencion) els.forms.atencion.addEventListener('submit', registrarAtencion);
 
+  // Inicializar catálogos (médicos, motivos)
+  inicializarCatalogos();
+
+  // Buscar pacientes en tiempo real
+  if (els.buscarPaciente) {
+    els.buscarPaciente.addEventListener('input', () => {
+      renderPacientes();
+    });
+  }
+
   // Probar conexión con la API al iniciar
   fetch(`${API_BASE}/api/pacientes`, { method: 'GET' })
     .then(() => setApiStatus(true, 'Conectado a la API'))
     .catch(() => setApiStatus(false, 'Sin conexión a la API'));
 
-  // Cargar primera sección
+  // Cargar datos iniciales
   cargarPacientes();
 });
 
-// ==================== Helpers ====================
-
-function escapeHtml(texto) {
-  if (texto == null) return '';
-  const div = document.createElement('div');
-  div.textContent = String(texto);
-  return div.innerHTML;
-}
-
-function formatoFecha(iso) {
-  if (!iso) return '-';
-  try {
-    return new Date(iso).toLocaleDateString('es-CL', { year: 'numeric', month: '2-digit', day: '2-digit' });
-  } catch { return iso; }
-}
-
-function formatoFechaHora(iso) {
-  if (!iso) return '-';
-  try {
-    return new Date(iso).toLocaleString('es-CL', {
-      year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit',
-    });
-  } catch { return iso; }
-}
-
 // Exponer funciones globales para los botones inline del HTML
-window.abrirModal = abrirModal;
-window.cerrarModal = cerrarModal;
-window.eliminarPaciente = eliminarPaciente;
-window.eliminarCita = eliminarCita;
+window.abrirDrawer = abrirDrawer;
+window.cerrarDrawer = cerrarDrawer;
