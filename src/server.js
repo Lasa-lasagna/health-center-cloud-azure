@@ -21,12 +21,21 @@ function validarDNI(dni) {
   return /^\d{7,8}[0-9kK]$/.test(limpio);
 }
 
-// --- Validación de fecha futura ---
+// --- Validación de fecha ---
 function esFechaValida(fecha) {
   if (!fecha) return false;
   const d = new Date(fecha);
-  if (isNaN(d.getTime())) return false;
-  return d > new Date();
+  return !isNaN(d.getTime());
+}
+
+function esFechaPasada(fecha) {
+  if (!esFechaValida(fecha)) return false;
+  return new Date(fecha) < new Date();
+}
+
+function esFechaFutura(fecha) {
+  if (!esFechaValida(fecha)) return false;
+  return new Date(fecha) > new Date();
 }
 
 // --- Middleware de error global ---
@@ -52,8 +61,8 @@ app.post('/api/pacientes', (req, res, next) => {
     return res.status(400).json({ error: 'DNI inválido (formato: 12345678-9)' });
   }
 
-  if (!esFechaValida(fechaNacimiento)) {
-    return res.status(400).json({ error: 'fechaNacimiento inválida' });
+  if (!esFechaPasada(fechaNacimiento)) {
+    return res.status(400).json({ error: 'fechaNacimiento debe ser una fecha válida en el pasado' });
   }
 
   if (pacientes.some(p => p.dni === dni)) {
@@ -86,8 +95,8 @@ app.post('/api/citas', (req, res, next) => {
     return res.status(400).json({ error: 'pacienteId, fechaCita y motivo son obligatorios' });
   }
 
-  if (!esFechaValida(fechaCita)) {
-    return res.status(400).json({ error: 'fechaCita inválida o no es futura' });
+  if (!esFechaFutura(fechaCita)) {
+    return res.status(400).json({ error: 'fechaCita debe ser una fecha futura válida' });
   }
 
   const pacienteExiste = pacientes.some(p => p.id === pacienteId);

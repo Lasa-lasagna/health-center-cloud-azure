@@ -18,3 +18,4 @@ evidencias/*.png
 evidencias/*.jpg
 evidencias/*.jpeg
 .azure/
+src/test-local.js
