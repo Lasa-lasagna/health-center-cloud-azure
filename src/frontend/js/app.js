@@ -58,6 +58,7 @@ function mostrarAlerta(mensaje, tipo = 'error') {
 
   const el = document.createElement('div');
   el.className = `alerta-flash alerta-${tipo}`;
+  el.setAttribute('aria-live', 'polite');
   el.textContent = mensaje;
   el.style.cssText = `
     position: fixed;
@@ -139,7 +140,7 @@ function renderPacientes() {
       <td>${escapeHtml(p.email || '-')}</td>
       <td>${formatoFecha(p.creadoEn)}</td>
       <td>
-        <button class="btn-accion" onclick="eliminarPaciente(${p.id})" title="Eliminar">🗑️</button>
+        <button class="btn-accion" onclick="eliminarPaciente(${p.id})" aria-label="Eliminar paciente ${p.id}"><span aria-hidden="true">🗑️</span></button>
       </td>
     </tr>
   `).join('');
@@ -206,7 +207,7 @@ function renderCitas() {
       <td>${escapeHtml(c.medico || '-')}</td>
       <td><span class="status-badge status-${c.estado || 'programada'}">${c.estado || 'programada'}</span></td>
       <td>
-        <button class="btn-accion" onclick="eliminarCita(${c.id})" title="Eliminar">🗑️</button>
+        <button class="btn-accion" onclick="eliminarCita(${c.id})" aria-label="Eliminar cita ${c.id}"><span aria-hidden="true">🗑️</span></button>
       </td>
     </tr>
   `).join('');

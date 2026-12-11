@@ -3,14 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Centro de Salud San Gabriel</title>
+  <meta name="theme-color" content="#0f6f9b" />
+  <title>Centro de Salud San Gabriel — Gestión de Pacientes, Citas y Atenciones</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
+  <a href="#main" class="skip-link">Saltar al contenido principal</a>
   <header class="header">
     <div class="container header-inner">
       <div class="logo">
-        <span class="logo-icon">🏥</span>
+        <span class="logo-icon" aria-hidden="true">🏥</span>
         <span class="logo-text">Centro de Salud <strong>San Gabriel</strong></span>
       </div>
       <nav class="nav">
@@ -18,14 +20,15 @@
         <a href="#citas" class="nav-link" data-section="citas">Citas</a>
         <a href="#atenciones" class="nav-link" data-section="atenciones">Atenciones</a>
       </nav>
-      <div class="status-indicator" id="api-status">
+      <div class="status-indicator" id="api-status" aria-live="polite">
         <span class="status-dot"></span>
-        <span class="status-text">Conectando...</span>
+        <span class="status-text">Conectando…</span>
       </div>
     </div>
   </header>
 
-  <main class="container">
+  <main id="main" class="container">
+    <h1 class="sr-only">Centro de Salud San Gabriel — Gestión de Pacientes, Citas y Atenciones</h1>
     <section id="pacientes" class="section active">
       <div class="section-header">
         <h2>Registro de Pacientes</h2>
@@ -102,7 +105,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h3>Registrar Paciente</h3>
-        <button class="btn-close" onclick="cerrarModal('paciente')">✕</button>
+        <button class="btn-close" onclick="cerrarModal('paciente')" aria-label="Cerrar modal"><span aria-hidden="true">✕</span></button>
       </div>
       <form id="form-paciente">
         <div class="form-group">
@@ -139,7 +142,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h3>Agendar Cita</h3>
-        <button class="btn-close" onclick="cerrarModal('cita')">✕</button>
+        <button class="btn-close" aria-label="Cerrar modal"><span aria-hidden="true">✕</span></button>
       </div>
       <form id="form-cita">
         <div class="form-group">
@@ -172,7 +175,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h3>Registrar Atención</h3>
-        <button class="btn-close" onclick="cerrarModal('atencion')">✕</button>
+        <button class="btn-close" aria-label="Cerrar modal"><span aria-hidden="true">✕</span></button>
       </div>
       <form id="form-atencion">
         <div class="form-group">
@@ -202,7 +205,7 @@
   <footer class="footer">
     <div class="container">
       <p>Centro de Salud San Gabriel — Sistema de Gestión de Pacientes, Citas y Atenciones</p>
-      <p class="footer-small">Desplegado en Azure App Service + Static Web Apps</p>
+      <p class="footer-small">Desplegado en Azure App Service (contenedor Linux)</p>
     </div>
   </footer>
 
