@@ -22,7 +22,9 @@ APP_SERVICE_PLAN="sangabriel-plan"
 LOCATION="brazilsouth"
 RUNTIME="NODE:18"
 
-echo "=== Fase 3 — Backend Azure App Service ==="
+echo "=== Fase 3 — Backend Azure App Service (tier gratuito F1) ==="
+
+echo "ADVERTENCIA CUOTA: El plan F1 gratuito incluye 60 min de CPU/día. No crear múltiples planes."
 
 # Verificar grupo de recursos
 if ! az group show --name "$RG_NAME" >/dev/null 2>&1; then
@@ -30,14 +32,14 @@ if ! az group show --name "$RG_NAME" >/dev/null 2>&1; then
   exit 1
 fi
 
-# 1. Crear App Service Plan (idempotente, P0v3 --is-linux)
+# 1. Crear App Service Plan (idempotente, F1 Free tier)
 if az appservice plan show --name "$APP_SERVICE_PLAN" --resource-group "$RG_NAME" >/dev/null 2>&1; then
-  echo "El plan '$APP_SERVICE_PLAN' ya existe."
+  echo "El plan '$APP_SERVICE_PLAN' ya existe. No se crea uno nuevo (ahorra cuota)."
 else
-  echo "Creando App Service Plan '$APP_SERVICE_PLAN' (P0v3, Linux)..."
+  echo "Creando App Service Plan '$APP_SERVICE_PLAN' (F1 Free, Linux)..."
   az appservice plan create --name "$APP_SERVICE_PLAN" --resource-group "$RG_NAME" \
-    --location "$LOCATION" --sku P0v3 --is-linux
-  echo "App Service Plan creado."
+    --location "$LOCATION" --sku F1 --is-linux
+  echo "App Service Plan creado (tier gratuito F1)."
 fi
 
 # 2. Crear Web App (idempotente)

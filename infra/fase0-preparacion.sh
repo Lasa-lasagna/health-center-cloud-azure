@@ -13,6 +13,7 @@ SUBSCRIPTION_ID="${2:-}"
 
 echo "=== Fase 0 — Preparación ==="
 echo "Región: $REGION"
+echo "ADVERTENCIA CUOTA: Azure for Students tiene créditos limitados. No crear recursos duplicados."
 
 # 1. Verificar sesión de Azure activa
 if ! az account show >/dev/null 2>&1; then
