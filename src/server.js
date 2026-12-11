@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const path = require('path');
 require('dotenv').config();
 
 const app = express();
@@ -7,6 +8,15 @@ const PORT = process.env.PORT || 3000;
 
 app.use(cors());
 app.use(express.json());
+
+// Servir frontend estático (HTML, CSS, JS)
+app.use(express.static(path.join(__dirname, 'frontend')));
+
+// Catch-all para rutas SPA (devuelve index.html para rutas no-API)
+app.get('*', (req, res, next) => {
+  if (req.path.startsWith('/api/')) return next();
+  res.sendFile(path.join(__dirname, 'frontend', 'index.html'));
+});
 
 // --- Almacenamiento en memoria (placeholder; sustituir por Azure SQL en fase 3) ---
 let pacientes = [];

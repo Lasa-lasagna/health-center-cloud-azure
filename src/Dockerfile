@@ -11,6 +11,9 @@ RUN npm install --omit=dev --no-audit --no-fund
 # Copiar código fuente
 COPY server.js ./
 
+# Copiar frontend estático
+COPY frontend ./frontend
+
 # Puerto de App Service Linux
 ENV PORT=8080
 

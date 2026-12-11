@@ -11,12 +11,11 @@ env:
   IMAGE_NAME: sangabriel-api
   RESOURCE_GROUP: sangabriel-rg-prod
   APP_NAME: sangabriel-api
-  SWA_NAME: sangabriel-frontend
   LOCATION: brazilsouth
 
 jobs:
   ###############################################################################
-  # 1. BUILD & PUSH — Imagen Docker al Azure Container Registry
+  # 1. BUILD & PUSH — Imagen Docker (backend + frontend estático) al ACR
   ###############################################################################
   build-backend:
     runs-on: ubuntu-latest
@@ -41,9 +40,9 @@ jobs:
           echo "Imagen publicada: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest"
 
   ###############################################################################
-  # 2. DESPLIEGUE BACKEND — Azure App Service (contenedor)
+  # 2. DESPLIEGUE — Azure App Service (contenedor con backend + frontend)
   ###############################################################################
-  deploy-backend:
+  deploy:
     needs: build-backend
     runs-on: ubuntu-latest
     environment: production
@@ -62,26 +61,3 @@ jobs:
           app-name: ${{ env.APP_NAME }}
           slot-name: production
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
-
-  ###############################################################################
-  # 3. DESPLIEGUE FRONTEND — Azure Static Web Apps
-  ###############################################################################
-  deploy-frontend:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout código
-        uses: actions/checkout@v4
-
-      - name: Iniciar sesión en Azure
-        uses: azure/login@v1
-        with:
-          creds: ${{ secrets.AZURE_CREDENTIALS }}
-
-      - name: Desplegar en Azure Static Web Apps
-        uses: Azure/static-web-apps-deploy@v1
-        with:
-          azure_static_web_apps_api_token: ${{ secrets.AZURE_SWA_TOKEN }}
-          repo_token: ${{ secrets.GITHUB_TOKEN }}
-          action: "upload"
-          app_location: "/frontend"
-          output_location: ""

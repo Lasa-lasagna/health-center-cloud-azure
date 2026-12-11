@@ -4,9 +4,10 @@
    ======================================== */
 
 // Configuración de la API (se puede sobrescribir con variable de entorno)
+// Como frontend y backend comparten el mismo dominio, usamos ruta relativa
 const API_BASE = (window.API_BASE && window.API_BASE.trim() !== ''
   ? window.API_BASE
-  : 'https://sangabriel-api.azurewebsites.net'
+  : ''
 ).replace(/\/+$/, '');
 
 // Estado de la aplicación

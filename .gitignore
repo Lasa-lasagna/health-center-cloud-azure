@@ -19,3 +19,5 @@ evidencias/*.jpg
 evidencias/*.jpeg
 .azure/
 src/test-local.js
+src-deploy.zip
+deploy-temp/
