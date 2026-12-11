@@ -1,5 +1,7 @@
 # Plan de implementación Azure — Centro de Salud San Gabriel
 
+> **Estado (11/12/2026):** documento de planificación histórico. La implementación real, sus límites y las evidencias están en [`docs/informe-tecnico.md`](docs/informe-tecnico.md).
+
 *Plan operativo para un agente de código (ej. Claude Code) con acceso a Azure CLI. Incluye instalación de una skill de Azure CLI y lineamientos de diseño de interfaz.*
 
 ## 0. Advertencia de precisión (leer antes de ejecutar)

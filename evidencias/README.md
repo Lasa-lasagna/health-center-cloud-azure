@@ -1,9 +1,12 @@
 # Evidencias — Centro de Salud San Gabriel
 
-Esta carpeta contiene las evidencias del examen:
-- `log-<fecha>.txt`: salida de cada comando `az` ejecutado (registro de evidencia, Fase 0-10)
-- Capturas de pantalla del Azure Portal (grupo de recursos, SQL, Storage, App Service, autoscale)
-- Capturas de pruebas de endpoints (curl/Postman)
-- Video demostrativo del sistema funcionando
+Esta carpeta queda para registros y video. Las capturas de la aplicación y del portal están en `docs/capturas/` para que el informe PDF las referencie directamente.
 
-**Regla:** cada comando ejecutado y su salida se guarda en `evidencias/log-<fecha>.txt`. Nunca se imprimen contraseñas ni cadenas de conexión en los logs.
+- `docs/capturas/app-*.png`: evidencias de la aplicación.
+- `docs/capturas/api-respuesta-pacientes.png`: respuesta JSON de la API.
+- `docs/capturas/github-actions-exitoso.png`: pipeline en verde.
+- `docs/capturas/portal-*.png`: capturas auténticas de Azure Portal (ver `docs/capturas/README.md`).
+- `log-<fecha>.txt`: salida de comandos `az` cuando corresponda.
+- Video demostrativo: `docs/video-demo.mp4` o el enlace entregado en el curso.
+
+**Regla:** nunca guardar contraseñas, cadenas de conexión, claves de acceso ni correos personales en capturas o logs.

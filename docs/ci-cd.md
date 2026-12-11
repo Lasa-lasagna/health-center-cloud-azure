@@ -1,95 +1,123 @@
 # CI/CD — Centro de Salud San Gabriel
 
-Pipeline automático con GitHub Actions que construye una **imagen Docker única** conteniendo tanto el backend (Node.js/Express) como el frontend estático (HTML/CSS/JS), y la despliega en **Azure App Service** (contenedor Linux).
+Pipeline en GitHub Actions que construye una imagen Docker con el backend (Node.js/Express) y el frontend estático, la publica en **Azure Container Registry** y la despliega en **Azure App Service** (contenedor Linux).
 
-| Job | Qué hace | Destino |
-|-----|----------|---------|
-| `build-backend` | Construye imagen Docker (backend + frontend estático) y la sube al ACR | `sangabrielacr.azurecr.io` |
-| `deploy` | Despliega el contenedor en App Service | `sangabriel-api.azurewebsites.net` |
+| Job | Cuándo corre | Qué hace |
+|---|---|---|
+| `build-backend` | Push o pull request a `main` | Construye y publica la imagen con el SHA del commit |
+| `deploy` | Solo push a `main` | Actualiza App Service con esa imagen |
 
-El frontend se sirve desde el mismo dominio que la API (`https://sangabriel-api.azurewebsites.net`), por lo que no se necesita Static Web Apps ni CORS complejo.
+El despliegue está bloqueado para pull requests: un PR valida la construcción, pero no toca producción. La condición está en `.github/workflows/deploy.yml`:
 
----
-
-## 1. Prerrequisitos en Azure
-
-Antes de configurar GitHub, necesitas un **Service Principal** de Azure con permisos sobre el grupo de recursos:
-
-```bash
-# Crear service principal con rol Contributor sobre el RG
-az ad sp create-for-rbac --name "sangabriel-ci-cd" \
-  --role Contributor \
-  --scopes /subscriptions/<SUBSCRIPTION_ID>/resourceGroups/sangabriel-rg-prod \
-  --sdk-auth
+```yaml
+if: github.event_name == 'push' && github.ref == 'refs/heads/main'
 ```
 
-El comando devuelve un JSON. **Copia todo ese JSON** — lo necesitas para el secreto `AZURE_CREDENTIALS`.
+El frontend y la API comparten dominio (`https://sangabriel-api.azurewebsites.net`), por lo que no se necesita Static Web Apps ni configuración CORS adicional.
 
 ---
 
-## 2. Secretos en GitHub
+## 1. Recursos que usa el pipeline
 
-Ve a tu repositorio en GitHub → **Settings** → **Secrets and variables** → **Actions** y crea los siguientes secretos:
+| Recurso | Valor |
+|---|---|
+| Repositorio | `Lasa-lasagna/health-center-cloud-azure` |
+| Rama de despliegue | `main` |
+| Registro | `sangabrielacr.azurecr.io` |
+| Imagen | `sangabriel-api` |
+| App Service | `sangabriel-api` |
+| Grupo de recursos | `sangabriel-rg-prod` |
+| Región | `brazilsouth` |
 
-| Secreto | Valor | Cómo obtenerlo |
-|---------|-------|----------------|
-| `AZURE_CREDENTIALS` | JSON completo del service principal | `az ad sp create-for-rbac --sdk-auth` |
-| `REGISTRY_LOGIN_SERVER` | `sangabrielacr.azurecr.io` | Login server de tu ACR |
-| `REGISTRY_USERNAME` | Usuario del ACR | `az acr credential show --name sangabrielacr --query username -o tsv` |
-| `REGISTRY_PASSWORD` | Contraseña del ACR | `az acr credential show --name sangabrielacr --query "passwords[0].value" -o tsv` |
+## 2. Secretos de GitHub
 
-> **Nota:** `GITHUB_TOKEN` se provee automáticamente por GitHub Actions, no necesitas crearlo.
+Configurados en **Settings → Secrets and variables → Actions**:
 
----
+| Secreto | Uso |
+|---|---|
+| `AZURE_CREDENTIALS` | Login del service principal para desplegar |
+| `REGISTRY_LOGIN_SERVER` | `sangabrielacr.azurecr.io` |
+| `REGISTRY_USERNAME` | Usuario del ACR |
+| `REGISTRY_PASSWORD` | Contraseña del ACR |
 
-## 3. Habilitar GitHub Actions
+`GITHUB_TOKEN` lo provee GitHub automáticamente. Ningún secreto se guarda en el repositorio.
 
-1. En GitHub, ve a tu repositorio → **Actions**
-2. Si aparece un mensaje solicitando permisos, haz clic en **"I understand my workflows, go ahead and enable them"**
-3. Haz un `git push` a `main` y el pipeline se ejecutará automáticamente
-
----
-
-## 4. Estructura del workflow
-
-Archivo: `.github/workflows/deploy.yml`
+## 3. Flujo de despliegue
 
 ```text
 push a main
     │
-    ├─► build-backend   (Docker build: backend + frontend estático, push a ACR)
-    │       │
-    │       └─► deploy      (App Service contenedor Linux)
+    ├─► build-backend
+    │     docker build ./src
+    │     tag: <sha> y latest
+    │     docker push a ACR
+    │
+    └─► deploy
+          azure/webapps-deploy
+          imagen: sangabrielacr.azurecr.io/sangabriel-api:<sha>
 ```
 
----
+Cada despliegue usa el SHA completo del commit, no solo `latest`. Eso permite identificar exactamente qué código está en producción y volver a una imagen anterior si hace falta.
 
-## 5. Verificación
+## 4. Verificación
 
-Después de que el workflow termine:
-
-- **Frontend + Backend:** `https://sangabriel-api.azurewebsites.net`
-- **API:** `https://sangabriel-api.azurewebsites.net/api/pacientes`
-
-Puedes ver los logs en GitHub → **Actions** → selecciona el run correspondiente.
-
----
-
-## 6. Comandos útiles para administrar
+1. GitHub → **Actions** → workflow **CI/CD — Centro de Salud San Gabriel**.
+2. Confirmar que `build-backend` y `deploy` terminaron en verde.
+3. Comprobar la aplicación:
 
 ```bash
-# Ver logs del contenedor en App Service
+curl https://sangabriel-api.azurewebsites.net/api/health
+# {"status":"ok","database":"connected"}
+
+curl https://sangabriel-api.azurewebsites.net/api/pacientes
+```
+
+4. Confirmar la imagen activa:
+
+```bash
+az webapp config show -g sangabriel-rg-prod -n sangabriel-api \
+  --query linuxFxVersion -o tsv
+```
+
+Debe mostrar `DOCKER|sangabrielacr.azurecr.io/sangabriel-api:<sha>`.
+
+El pipeline **no ejecuta un smoke test automático** contra producción. La verificación posterior es manual; agregar un job que consulte `/api/health` y falle si no responde es una mejora pendiente.
+
+## 5. Rollback
+
+Desplegar una imagen anterior identificada por su SHA:
+
+```bash
+az webapp config container set -g sangabriel-rg-prod -n sangabriel-api \
+  --docker-custom-image-name sangabrielacr.azurecr.io/sangabriel-api:<sha-anterior> \
+  --docker-registry-server-url https://sangabrielacr.azurecr.io
+az webapp restart -g sangabriel-rg-prod -n sangabriel-api
+```
+
+Luego verificar `/api/health` y los datos. Un rollback de código no revierte cambios de esquema; por eso las migraciones deben ser compatibles hacia atrás.
+
+## 6. Comandos útiles
+
+```bash
+# Logs del contenedor
 az webapp log tail -g sangabriel-rg-prod -n sangabriel-api
 
-# Reiniciar el App Service
+# Reiniciar
 az webapp restart -g sangabriel-rg-prod -n sangabriel-api
 
-# Ver configuración del contenedor
+# Configuración del contenedor
 az webapp config container show -g sangabriel-rg-prod -n sangabriel-api
 
-# Listar imágenes en el ACR
-az acr repository list --name sangabrielacr --output table
-
-# Ver variables de entorno del App Service
-az webapp config appsettings list -g sangabriel-rg-prod -n sangabriel-api
+# Imágenes publicadas
+az acr repository show-tags --name sangabrielacr --repository sangabriel-api --orderby time_desc
 ```
+
+## 7. Limitaciones
+
+- **ACR con usuario administrador:** el pipeline usa usuario y contraseña de larga duración. La alternativa recomendada es federación OIDC entre GitHub y Azure, sin secretos de registro.
+- **Sin aprobación manual:** el deploy corre automáticamente al hacer push a `main`. El environment `production` de GitHub puede configurarse con revisores si se requiere aprobación.
+- **Sin tests en el pipeline:** la suite E2E se ejecuta manualmente contra producción. Faltan tests unitarios/de integración y un smoke test automático.
+- **Sin escaneo de imagen:** no se ejecuta Trivy, Dependabot ni análisis de vulnerabilidades antes de publicar.
+- **Service principal de larga duración:** `AZURE_CREDENTIALS` no expira por sí solo; conviene rotarlo o migrar a OIDC.
+
+Estas limitaciones no bloquean la demo, pero deben resolverse antes de operar con datos reales.
