@@ -1,0 +1,145 @@
+const express = require('express');
+const cors = require('cors');
+require('dotenv').config();
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+app.use(cors());
+app.use(express.json());
+
+// --- Almacenamiento en memoria (placeholder; sustituir por Azure SQL en fase 3) ---
+let pacientes = [];
+let citas = [];
+let atenciones = [];
+let nextId = 1;
+
+// --- Validación de DNI (formato chileno: 7-8 dígitos + verificador) ---
+function validarDNI(dni) {
+  if (!dni || typeof dni !== 'string') return false;
+  const limpio = dni.replace(/[^0-9kK]/g, '');
+  return /^\d{7,8}[0-9kK]$/.test(limpio);
+}
+
+// --- Validación de fecha futura ---
+function esFechaValida(fecha) {
+  if (!fecha) return false;
+  const d = new Date(fecha);
+  if (isNaN(d.getTime())) return false;
+  return d > new Date();
+}
+
+// --- Middleware de error global ---
+app.use((err, req, res, next) => {
+  console.error(err.stack);
+  res.status(500).json({ error: 'Error interno del servidor' });
+});
+
+// --- Rutas: Pacientes ---
+
+app.get('/api/pacientes', (_req, res) => {
+  res.json(pacientes);
+});
+
+app.post('/api/pacientes', (req, res, next) => {
+  const { nombre, dni, fechaNacimiento, telefono, email } = req.body;
+
+  if (!nombre || !dni || !fechaNacimiento) {
+    return res.status(400).json({ error: 'nombre, dni y fechaNacimiento son obligatorios' });
+  }
+
+  if (!validarDNI(dni)) {
+    return res.status(400).json({ error: 'DNI inválido (formato: 12345678-9)' });
+  }
+
+  if (!esFechaValida(fechaNacimiento)) {
+    return res.status(400).json({ error: 'fechaNacimiento inválida' });
+  }
+
+  if (pacientes.some(p => p.dni === dni)) {
+    return res.status(409).json({ error: 'El DNI ya está registrado' });
+  }
+
+  const paciente = {
+    id: nextId++,
+    nombre,
+    dni,
+    fechaNacimiento,
+    telefono: telefono || '',
+    email: email || '',
+    creadoEn: new Date().toISOString()
+  };
+  pacientes.push(paciente);
+  res.status(201).json(paciente);
+});
+
+// --- Rutas: Citas ---
+
+app.get('/api/citas', (_req, res) => {
+  res.json(citas);
+});
+
+app.post('/api/citas', (req, res, next) => {
+  const { pacienteId, fechaCita, motivo, medico } = req.body;
+
+  if (!pacienteId || !fechaCita || !motivo) {
+    return res.status(400).json({ error: 'pacienteId, fechaCita y motivo son obligatorios' });
+  }
+
+  if (!esFechaValida(fechaCita)) {
+    return res.status(400).json({ error: 'fechaCita inválida o no es futura' });
+  }
+
+  const pacienteExiste = pacientes.some(p => p.id === pacienteId);
+  if (!pacienteExiste) {
+    return res.status(404).json({ error: 'Paciente no encontrado' });
+  }
+
+  const cita = {
+    id: nextId++,
+    pacienteId,
+    fechaCita,
+    motivo: motivo.trim(),
+    medico: medico || '',
+    estado: 'programada',
+    creadoEn: new Date().toISOString()
+  };
+  citas.push(cita);
+  res.status(201).json(cita);
+});
+
+// --- Rutas: Atenciones ---
+
+app.get('/api/atenciones', (_req, res) => {
+  res.json(atenciones);
+});
+
+app.post('/api/atenciones', (req, res, next) => {
+  const { citaId, diagnostico, tratamiento, observaciones } = req.body;
+
+  if (!citaId || !diagnostico) {
+    return res.status(400).json({ error: 'citaId y diagnostico son obligatorios' });
+  }
+
+  const citaExiste = citas.some(c => c.id === citaId);
+  if (!citaExiste) {
+    return res.status(404).json({ error: 'Cita no encontrada' });
+  }
+
+  const atencion = {
+    id: nextId++,
+    citaId,
+    diagnostico: diagnostico.trim(),
+    tratamiento: tratamiento || '',
+    observaciones: observaciones || '',
+    fechaAtencion: new Date().toISOString()
+  };
+  atenciones.push(atencion);
+  res.status(201).json(atencion);
+});
+
+app.listen(PORT, () => {
+  console.log(`API Centro de Salud San Gabriel escuchando en puerto ${PORT}`);
+});
+
+module.exports = app;
