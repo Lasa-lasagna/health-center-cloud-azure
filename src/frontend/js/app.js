@@ -202,11 +202,9 @@ function renderPacientes() {
       <td>${formatoFecha(p.fechaNacimiento)}</td>
       <td>${escapeHtml(p.telefono || '-')}</td>
       <td class="text-center">
-        <button class="btn btn-secondary btn-eliminar-paciente"
+        <button class="btn btn-secondary btn-sm btn-eliminar-paciente"
                 data-id="${p.id}"
-                aria-label="Eliminar paciente ${escapeHtml(p.nombre)}">
-          <span aria-hidden="true">🗑️</span>
-        </button>
+                aria-label="Eliminar paciente ${escapeHtml(p.nombre)}">Eliminar</button>
       </td>
     </tr>
   `).join('');
@@ -311,11 +309,9 @@ function renderCitas() {
       <td>${escapeHtml(c.medico || '-')}</td>
       <td><span class="badge">${escapeHtml(c.estado)}</span></td>
       <td class="text-center">
-        <button class="btn btn-secondary btn-eliminar-cita"
+        <button class="btn btn-secondary btn-sm btn-eliminar-cita"
                 data-id="${c.id}"
-                aria-label="Eliminar cita de ${escapeHtml(nombrePaciente(c.pacienteId))}">
-          <span aria-hidden="true">🗑️</span>
-        </button>
+                aria-label="Eliminar cita de ${escapeHtml(nombrePaciente(c.pacienteId))}">Eliminar</button>
       </td>
     </tr>
   `).join('');
@@ -552,8 +548,10 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Cargar datos iniciales (pacientes primero: las citas muestran su nombre)
-  cargarPacientes().then(() => Promise.all([cargarCitas(), cargarAtenciones()]));
+  // Cargar datos iniciales (en orden: pacientes → citas → atenciones)
+  cargarPacientes()
+    .then(() => cargarCitas())
+    .then(() => cargarAtenciones());
 });
 
 // Exponer funciones globales para los botones inline del HTML

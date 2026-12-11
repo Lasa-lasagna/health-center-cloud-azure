@@ -251,6 +251,11 @@ body {
   outline-offset: 2px;
 }
 
+.btn-sm {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
 .btn-primary {
   background: var(--color-primary);
   color: #fff;
@@ -280,11 +285,6 @@ body {
 .btn-secondary:focus-visible {
   outline: 2px solid var(--color-border-focus);
   outline-offset: 2px;
-}
-
-.btn-icon {
-  font-size: var(--font-size-lg);
-  line-height: 1;
 }
 
 /* Sección pacientes */
@@ -334,7 +334,6 @@ body {
 .search-wrap input {
   width: 100%;
   padding: var(--space-3) var(--space-4);
-  padding-left: var(--space-10);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-md);
   font-family: inherit;
@@ -399,16 +398,19 @@ tr:hover {
 }
 
 /* Formularios */
+.drawer-content form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
 .form-body {
   display: grid;
   grid-template-columns: 1fr;
   gap: var(--space-4);
-}
-
-@media (min-width: 768px) {
-  .form-body {
-    grid-template-columns: 1fr 1fr;
-  }
+  padding: var(--space-6);
+  overflow-y: auto;
 }
 
 .form-group {
@@ -455,7 +457,8 @@ tr:hover {
   display: flex;
   justify-content: flex-end;
   gap: var(--space-3);
-  padding-top: var(--space-4);
+  padding: var(--space-4) var(--space-6);
+  margin-top: auto;
   border-top: var(--border-width) solid var(--color-border);
   background: var(--color-surface-hover);
 }
@@ -519,6 +522,10 @@ tr:hover {
   cursor: pointer;
   color: var(--color-text-muted);
   padding: var(--space-2);
+  min-width: 40px;
+  min-height: 40px;
+  display: grid;
+  place-items: center;
   line-height: 1;
   touch-action: manipulation;
 }
