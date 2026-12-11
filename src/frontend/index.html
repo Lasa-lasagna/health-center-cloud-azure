@@ -65,9 +65,49 @@
         <div id="estado-pacientes" class="empty-state" role="status" aria-live="polite">Cargando pacientes…</div>
       </div>
     </section>
-  </div>
 
-  <!-- Drawer: Registrar Paciente -->
+    <section class="view-section" aria-label="Citas agendadas">
+      <div class="section-header">
+        <h2>Citas agendadas</h2>
+      </div>
+      <div class="table-wrap" aria-live="polite">
+        <table id="tabla-citas">
+          <thead>
+            <tr>
+              <th scope="col">Paciente</th>
+              <th scope="col">Fecha y hora</th>
+              <th scope="col">Motivo</th>
+              <th scope="col">Médico</th>
+              <th scope="col">Estado</th>
+              <th scope="col" class="text-center">Acciones</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div id="estado-citas" class="empty-state" role="status" aria-live="polite">Cargando citas…</div>
+      </div>
+    </section>
+
+    <section class="view-section" aria-label="Atenciones registradas">
+      <div class="section-header">
+        <h2>Atenciones registradas</h2>
+      </div>
+      <div class="table-wrap" aria-live="polite">
+        <table id="tabla-atenciones">
+          <thead>
+            <tr>
+              <th scope="col">Paciente</th>
+              <th scope="col">Diagnóstico</th>
+              <th scope="col">Tratamiento</th>
+              <th scope="col">Fecha</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div id="estado-atenciones" class="empty-state" role="status" aria-live="polite">Cargando atenciones…</div>
+      </div>
+    </section>
+  </div>
   <div class="drawer" id="drawer-paciente" aria-hidden="true" aria-modal="true" role="dialog" aria-labelledby="titulo-drawer-paciente">
     <div class="drawer-backdrop" onclick="cerrarDrawer('paciente')"></div>
     <div class="drawer-content">

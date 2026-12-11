@@ -280,6 +280,7 @@ body {
 .btn-secondary:focus-visible {
   outline: 2px solid var(--color-border-focus);
   outline-offset: 2px;
+}
 
 .btn-icon {
   font-size: var(--font-size-lg);
@@ -291,6 +292,24 @@ body {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+}
+
+.view-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-8);
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  background: var(--color-info-bg);
+  color: var(--color-primary-hover);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-semibold);
+  text-transform: capitalize;
 }
 
 .section-header {

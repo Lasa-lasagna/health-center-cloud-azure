@@ -37,6 +37,10 @@ const els = {
   apiStatusText: document.querySelector('.status-text'),
   tablaPacientes: document.querySelector('#tabla-pacientes tbody'),
   estadoPacientes: document.getElementById('estado-pacientes'),
+  tablaCitas: document.querySelector('#tabla-citas tbody'),
+  estadoCitas: document.getElementById('estado-citas'),
+  tablaAtenciones: document.querySelector('#tabla-atenciones tbody'),
+  estadoAtenciones: document.getElementById('estado-atenciones'),
   buscarPaciente: document.getElementById('buscar-paciente'),
   selectPacienteCita: document.getElementById('cita-paciente'),
   selectMotivo: document.getElementById('cita-motivo'),
@@ -162,6 +166,11 @@ async function cargarPacientes() {
   }
 }
 
+function nombrePaciente(id) {
+  const paciente = state.pacientes.find(p => p.id === id);
+  return paciente ? paciente.nombre : `Paciente #${id}`;
+}
+
 function renderPacientes() {
   const tbody = els.tablaPacientes;
   const estado = els.estadoPacientes;
@@ -219,6 +228,7 @@ async function eliminarPaciente(id) {
   try {
     await api(`/api/pacientes/${id}`, { method: 'DELETE' });
     await cargarPacientes();
+    await cargarCitas();
     mostrarAlerta('Paciente eliminado correctamente', 'success');
   } catch (err) {
     mostrarAlerta(err.message || 'Error al eliminar paciente');
@@ -248,6 +258,7 @@ async function registrarPaciente(e) {
     cerrarDrawer('paciente');
     form.reset();
     await cargarPacientes();
+    await cargarCitas();
     mostrarAlerta('Paciente registrado correctamente', 'success');
   } catch (err) {
     mostrarAlerta(err.message || 'Error al registrar paciente');
@@ -274,21 +285,60 @@ async function cargarCitas() {
   try {
     state.citas = await api('/api/citas');
     actualizarSelectCitas();
+    renderCitas();
   } catch (err) {
     console.error('Error cargando citas:', err);
   }
 }
 
+function renderCitas() {
+  const tbody = els.tablaCitas;
+  if (!tbody) return;
+
+  if (state.citas.length === 0) {
+    tbody.innerHTML = '';
+    if (els.estadoCitas) els.estadoCitas.textContent = 'No hay citas agendadas. Use "Agendar Cita" para crear una.';
+    return;
+  }
+  if (els.estadoCitas) els.estadoCitas.textContent = '';
+
+  const ordenadas = [...state.citas].sort((a, b) => new Date(a.fechaCita) - new Date(b.fechaCita));
+  tbody.innerHTML = ordenadas.map(c => `
+    <tr>
+      <td><strong>${escapeHtml(nombrePaciente(c.pacienteId))}</strong></td>
+      <td>${formatoFechaHora(c.fechaCita)}</td>
+      <td>${escapeHtml(c.motivo)}</td>
+      <td>${escapeHtml(c.medico || '-')}</td>
+      <td><span class="badge">${escapeHtml(c.estado)}</span></td>
+      <td class="text-center">
+        <button class="btn btn-secondary btn-eliminar-cita"
+                data-id="${c.id}"
+                aria-label="Eliminar cita de ${escapeHtml(nombrePaciente(c.pacienteId))}">
+          <span aria-hidden="true">🗑️</span>
+        </button>
+      </td>
+    </tr>
+  `).join('');
+
+  tbody.querySelectorAll('.btn-eliminar-cita').forEach(btn => {
+    btn.addEventListener('click', () => {
+      eliminarCita(parseInt(btn.dataset.id, 10));
+    });
+  });
+}
+
 function actualizarSelectCitas() {
   const select = els.selectCitaAtencion;
   if (!select) return;
+  const valorActual = select.value;
   select.innerHTML = '<option value="">Seleccionar cita…</option>';
   state.citas.forEach(c => {
     const opt = document.createElement('option');
     opt.value = c.id;
-    opt.textContent = `Cita #${c.id} — ${formatoFechaHora(c.fechaCita)}`;
+    opt.textContent = `${formatoFechaHora(c.fechaCita)} — ${nombrePaciente(c.pacienteId)} (${c.motivo})`;
     select.appendChild(opt);
   });
+  select.value = valorActual;
 }
 
 function inicializarCatalogos() {
@@ -372,9 +422,35 @@ async function eliminarCita(id) {
 async function cargarAtenciones() {
   try {
     state.atenciones = await api('/api/atenciones');
+    renderAtenciones();
   } catch (err) {
     console.error('Error cargando atenciones:', err);
   }
+}
+
+function renderAtenciones() {
+  const tbody = els.tablaAtenciones;
+  if (!tbody) return;
+
+  if (state.atenciones.length === 0) {
+    tbody.innerHTML = '';
+    if (els.estadoAtenciones) els.estadoAtenciones.textContent = 'No hay atenciones registradas. Use "Nueva Atención" para agregar una.';
+    return;
+  }
+  if (els.estadoAtenciones) els.estadoAtenciones.textContent = '';
+
+  const ordenadas = [...state.atenciones].sort((a, b) => new Date(b.fechaAtencion) - new Date(a.fechaAtencion));
+  tbody.innerHTML = ordenadas.map(a => {
+    const cita = state.citas.find(c => c.id === a.citaId);
+    const paciente = cita ? nombrePaciente(cita.pacienteId) : `Cita #${a.citaId}`;
+    return `
+      <tr>
+        <td><strong>${escapeHtml(paciente)}</strong></td>
+        <td>${escapeHtml(a.diagnostico)}</td>
+        <td>${escapeHtml(a.tratamiento || '-')}</td>
+        <td>${formatoFechaHora(a.fechaAtencion)}</td>
+      </tr>`;
+  }).join('');
 }
 
 async function registrarAtencion(e) {
@@ -439,7 +515,7 @@ document.addEventListener('keydown', (e) => {
         cerrarDrawer(tipo);
       }
     });
-  });
+  }
 });
 
 // ==================== Navegación (unificada, sin pestañas fragmentadas) ====================
@@ -450,6 +526,17 @@ document.addEventListener('keydown', (e) => {
 // ==================== Inicialización ====================
 
 document.addEventListener('DOMContentLoaded', () => {
+  // Abrir drawers desde la barra de acciones
+  const botonesDrawer = {
+    '.btn-new-patient': 'paciente',
+    '.btn-new-cita': 'cita',
+    '.btn-new-atencion': 'atencion',
+  };
+  Object.entries(botonesDrawer).forEach(([selector, tipo]) => {
+    const boton = document.querySelector(selector);
+    if (boton) boton.addEventListener('click', () => abrirDrawer(tipo));
+  });
+
   // Conectar formularios
   if (els.forms.paciente) els.forms.paciente.addEventListener('submit', registrarPaciente);
   if (els.forms.cita) els.forms.cita.addEventListener('submit', registrarCita);
@@ -465,13 +552,8 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Probar conexión con la API al iniciar
-  fetch(`${API_BASE}/api/pacientes`, { method: 'GET' })
-    .then(() => setApiStatus(true, 'Conectado a la API'))
-    .catch(() => setApiStatus(false, 'Sin conexión a la API'));
-
-  // Cargar datos iniciales
-  cargarPacientes();
+  // Cargar datos iniciales (pacientes primero: las citas muestran su nombre)
+  cargarPacientes().then(() => Promise.all([cargarCitas(), cargarAtenciones()]));
 });
 
 // Exponer funciones globales para los botones inline del HTML
